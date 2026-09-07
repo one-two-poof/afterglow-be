@@ -54,6 +54,7 @@ public class SecurityConfig {
                     "/api/medical-tourism/**",
                     "/api/auth/login/google",
                     "/api/auth/signup",
+                    "/api/auth/signup/verify",
                     "/api/auth/login",
                     "/api/auth/login/apple",
                     "/api/admin/login",

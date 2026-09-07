@@ -11,6 +11,7 @@ import com.afterglow.web.dto.AuthResponse;
 import com.afterglow.web.dto.LoginRequest;
 import com.afterglow.web.dto.SignupRequest;
 import com.afterglow.web.dto.UserResponse;
+import com.afterglow.web.dto.VerifyEmailCodeRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -49,10 +50,22 @@ public class AuthController {
         this.jwtProperties = jwtProperties;
     }
 
-    @Operation(summary = "이메일 회원가입", description = "이메일/비밀번호/비밀번호 확인으로 자체 계정을 생성하고 즉시 로그인 처리(JWT 발급)한다.")
+    @Operation(
+            summary = "이메일 회원가입 - 인증 코드 요청",
+            description = "이메일/비밀번호/비밀번호 확인을 받아 6자리 인증 코드를 이메일로 보낸다(5분 유효). "
+                    + "이 시점엔 계정이 생성되지 않는다 — /signup/verify에서 코드를 맞혀야 실제 가입이 완료된다.")
     @PostMapping("/signup")
-    public AuthResponse signup(@Valid @RequestBody SignupRequest request) {
-        String token = emailAuthService.signup(request.email(), request.password(), request.passwordConfirm());
+    public ResponseEntity<Void> signup(@Valid @RequestBody SignupRequest request) {
+        emailAuthService.requestSignupCode(request.email(), request.password(), request.passwordConfirm());
+        return ResponseEntity.accepted().build();
+    }
+
+    @Operation(
+            summary = "이메일 회원가입 - 인증 코드 확인",
+            description = "이메일로 받은 6자리 코드를 확인하고, 맞으면 그때 계정을 생성(또는 기존 구글/애플 계정에 비밀번호 연동)하고 JWT를 발급한다.")
+    @PostMapping("/signup/verify")
+    public AuthResponse verifySignup(@Valid @RequestBody VerifyEmailCodeRequest request) {
+        String token = emailAuthService.verifySignupCode(request.email(), request.code());
         return AuthResponse.of(token, jwtProperties.expirationMs());
     }
 
