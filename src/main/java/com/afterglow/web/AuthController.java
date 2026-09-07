@@ -9,6 +9,7 @@ import com.afterglow.service.UserAccountService;
 import com.afterglow.web.dto.AppleLoginRequest;
 import com.afterglow.web.dto.AuthResponse;
 import com.afterglow.web.dto.LoginRequest;
+import com.afterglow.web.dto.SignupMailRequest;
 import com.afterglow.web.dto.SignupRequest;
 import com.afterglow.web.dto.UserResponse;
 import com.afterglow.web.dto.VerifyEmailCodeRequest;
@@ -51,21 +52,31 @@ public class AuthController {
     }
 
     @Operation(
-            summary = "이메일 회원가입 - 인증 코드 요청",
-            description = "이메일/비밀번호/비밀번호 확인을 받아 6자리 인증 코드를 이메일로 보낸다(5분 유효). "
-                    + "이 시점엔 계정이 생성되지 않는다 — /signup/verify에서 코드를 맞혀야 실제 가입이 완료된다.")
-    @PostMapping("/signup")
-    public ResponseEntity<Void> signup(@Valid @RequestBody SignupRequest request) {
-        emailAuthService.requestSignupCode(request.email(), request.password(), request.passwordConfirm());
+            summary = "이메일 회원가입 1단계 - 인증 코드 발송",
+            description = "이메일만 받아서 6자리 인증 코드를 보낸다(5분 유효). 이 시점엔 계정이 생성되지 않는다.")
+    @PostMapping("/signup/mail")
+    public ResponseEntity<Void> requestSignupMail(@Valid @RequestBody SignupMailRequest request) {
+        emailAuthService.requestSignupCode(request.email());
         return ResponseEntity.accepted().build();
     }
 
     @Operation(
-            summary = "이메일 회원가입 - 인증 코드 확인",
-            description = "이메일로 받은 6자리 코드를 확인하고, 맞으면 그때 계정을 생성(또는 기존 구글/애플 계정에 비밀번호 연동)하고 JWT를 발급한다.")
+            summary = "이메일 회원가입 2단계 - 인증 코드 확인",
+            description = "이메일로 받은 6자리 코드가 맞는지만 확인한다. 계정은 아직 생성되지 않는다 — "
+                    + "통과 후 10분 이내에 /signup을 호출해 비밀번호를 넣어야 가입이 완료된다.")
     @PostMapping("/signup/verify")
-    public AuthResponse verifySignup(@Valid @RequestBody VerifyEmailCodeRequest request) {
-        String token = emailAuthService.verifySignupCode(request.email(), request.code());
+    public ResponseEntity<Void> verifySignupCode(@Valid @RequestBody VerifyEmailCodeRequest request) {
+        emailAuthService.verifyCode(request.email(), request.code());
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(
+            summary = "이메일 회원가입 3단계 - 최종 완료",
+            description = "이메일/비밀번호/비밀번호 확인을 받아 계정을 생성(또는 기존 구글/애플 계정에 비밀번호 연동)하고 JWT를 발급한다. "
+                    + "이 이메일이 2단계(/signup/verify)를 이미 통과한 상태여야 한다.")
+    @PostMapping("/signup")
+    public AuthResponse signup(@Valid @RequestBody SignupRequest request) {
+        String token = emailAuthService.completeSignup(request.email(), request.password(), request.passwordConfirm());
         return AuthResponse.of(token, jwtProperties.expirationMs());
     }
 

@@ -18,6 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class EmailAuthService {
 
     private static final Duration CODE_TTL = Duration.ofMinutes(5);
+    // 코드 확인 성공 후, 비밀번호 입력해서 최종 회원가입을 마칠 때까지 주는 여유 시간.
+    private static final Duration VERIFIED_TTL = Duration.ofMinutes(10);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
@@ -39,42 +41,32 @@ public class EmailAuthService {
         this.mailSender = mailSender;
     }
 
-    /**
-     * 회원가입 1단계 — 계정을 바로 만들지 않고, 이메일로 6자리 인증 코드만 보낸다.
-     * 실제 User 생성/비밀번호 연동은 {@link #verifySignupCode}에서 코드가 맞아야 일어난다.
-     */
+    /** 1단계 — 이메일만 받아서 6자리 인증 코드를 보낸다. */
     @Transactional
-    public void requestSignupCode(String email, String password, String passwordConfirm) {
-        if (!password.equals(passwordConfirm)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다.");
-        }
-
+    public void requestSignupCode(String email) {
         userRepository.findByEmail(email).ifPresent(existing -> {
             if (existing.getPasswordHash() != null) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 가입된 이메일입니다.");
             }
         });
 
-        String passwordHash = passwordEncoder.encode(password);
         String code = generateCode();
         Instant expiresAt = Instant.now().plus(CODE_TTL);
 
         EmailVerificationCode pending = verificationCodeRepository.findByEmail(email)
                 .map(existing -> {
-                    existing.renew(passwordHash, code, expiresAt);
+                    existing.renew(code, expiresAt);
                     return existing;
                 })
-                .orElseGet(() -> new EmailVerificationCode(email, passwordHash, code, expiresAt));
+                .orElseGet(() -> new EmailVerificationCode(email, code, expiresAt));
         verificationCodeRepository.save(pending);
 
         mailSender.sendSignupCode(email, code);
     }
 
-    /**
-     * 회원가입 2단계 — 코드가 맞으면 그제서야 User를 생성(또는 기존 소셜 계정에 비밀번호 연동)하고 JWT를 발급한다.
-     */
+    /** 2단계 — 코드가 맞는지만 확인한다. 계정은 아직 안 만든다(비밀번호를 모름). */
     @Transactional
-    public String verifySignupCode(String email, String code) {
+    public void verifyCode(String email, String code) {
         EmailVerificationCode pending = verificationCodeRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "인증 코드를 먼저 요청해주세요."));
 
@@ -86,17 +78,37 @@ public class EmailAuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "인증 코드가 올바르지 않습니다.");
         }
 
+        pending.markVerified(Instant.now().plus(VERIFIED_TTL));
+    }
+
+    /** 3단계 — 이메일 인증이 이미 끝나있어야(2단계 통과) 실제 계정을 만들고 JWT를 발급한다. */
+    @Transactional
+    public String completeSignup(String email, String password, String passwordConfirm) {
+        if (!password.equals(passwordConfirm)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호가 일치하지 않습니다.");
+        }
+
+        EmailVerificationCode pending = verificationCodeRepository.findByEmail(email)
+                .filter(EmailVerificationCode::isVerified)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이메일 인증을 먼저 완료해주세요."));
+
+        if (pending.isExpired()) {
+            verificationCodeRepository.delete(pending);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "인증이 만료되었습니다. 처음부터 다시 진행해주세요.");
+        }
+
+        String passwordHash = passwordEncoder.encode(password);
         User user = userRepository.findByEmail(email)
                 .map(existing -> {
                     // 구글/애플로만 가입된 계정 — 새 계정을 만들지 않고 그 계정에 비밀번호만 추가한다
                     // (계정 분리 방지, 이메일 unique 제약과도 맞음).
-                    existing.linkPassword(pending.getPasswordHash());
+                    existing.linkPassword(passwordHash);
                     return existing;
                 })
                 .orElseGet(() -> {
                     // 자체 로그인 가입엔 별도 이름 입력을 받지 않아서, 이메일 앞부분을 임시 표시 이름으로 쓴다.
                     String name = email.substring(0, email.indexOf('@'));
-                    return userRepository.save(new User(email, name, null, null, null, pending.getPasswordHash()));
+                    return userRepository.save(new User(email, name, null, null, null, passwordHash));
                 });
 
         verificationCodeRepository.delete(pending);
