@@ -3,6 +3,7 @@ package com.afterglow;
 import com.afterglow.config.AccommodationSyncProperties;
 import com.afterglow.config.AdminProperties;
 import com.afterglow.config.AppCorsProperties;
+import com.afterglow.config.AppleProperties;
 import com.afterglow.config.AttractionSyncProperties;
 import com.afterglow.config.HospitalSyncProperties;
 import com.afterglow.config.JwtProperties;
@@ -35,7 +36,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         AccommodationSyncProperties.class,
         AttractionSyncProperties.class,
         PlaceTranslationBackfillProperties.class,
-        PlaceDetailBackfillProperties.class
+        PlaceDetailBackfillProperties.class,
+        AppleProperties.class
 })
 public class AfterglowBeApplication {
 

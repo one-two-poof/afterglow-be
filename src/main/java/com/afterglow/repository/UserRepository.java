@@ -8,5 +8,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByGoogleSub(String googleSub);
 
+    Optional<User> findByAppleSub(String appleSub);
+
     Optional<User> findByEmail(String email);
 }

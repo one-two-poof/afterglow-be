@@ -41,7 +41,14 @@ public class GoogleOAuthService {
                     existing.update(name, picture);
                     return existing;
                 })
-                .orElseGet(() -> userRepository.save(new User(email, name, picture, googleSub)));
+                // 이 googleSub는 처음이어도, 같은 이메일로 이미 가입된 계정(자체 로그인/애플)이 있으면
+                // 새 계정을 만들지 않고 그 계정에 구글 로그인만 연동한다 — 이메일 unique 제약 위반 방지.
+                .orElseGet(() -> userRepository.findByEmail(email)
+                        .map(existing -> {
+                            existing.linkGoogle(googleSub, picture);
+                            return existing;
+                        })
+                        .orElseGet(() -> userRepository.save(new User(email, name, picture, googleSub))));
 
         log.info("Google login: userId={}, email={}", user.getId(), user.getEmail());
 

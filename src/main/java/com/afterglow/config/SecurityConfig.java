@@ -13,6 +13,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -51,6 +53,9 @@ public class SecurityConfig {
                     "/api/items/**",
                     "/api/medical-tourism/**",
                     "/api/auth/login/google",
+                    "/api/auth/signup",
+                    "/api/auth/login",
+                    "/api/auth/login/apple",
                     "/api/admin/login",
                     "/oauth2/**",
                     "/login/**",
@@ -100,6 +105,11 @@ public class SecurityConfig {
         // Cache-Control: no-store가 강제로 붙어 브라우저 캐싱이 안 됐음 (탐지: 프론트 요청이
         // 매번 재다운로드됨).
         return web -> web.ignoring().requestMatchers("/data/**");
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
     @Bean

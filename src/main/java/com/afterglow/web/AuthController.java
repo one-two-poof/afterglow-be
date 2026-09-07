@@ -1,31 +1,76 @@
 package com.afterglow.web;
 
+import com.afterglow.config.JwtProperties;
 import com.afterglow.domain.User;
 import com.afterglow.repository.UserRepository;
+import com.afterglow.service.AppleAuthService;
+import com.afterglow.service.EmailAuthService;
 import com.afterglow.service.UserAccountService;
+import com.afterglow.web.dto.AppleLoginRequest;
+import com.afterglow.web.dto.AuthResponse;
+import com.afterglow.web.dto.LoginRequest;
+import com.afterglow.web.dto.SignupRequest;
 import com.afterglow.web.dto.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/auth")
-@Tag(name = "Auth", description = "Google OAuth2 로그인 및 로그인한 사용자 정보 조회")
+@Tag(name = "Auth", description = "자체 로그인/회원가입, 애플·구글 로그인, 로그인한 사용자 정보 조회")
 public class AuthController {
 
     private final UserRepository userRepository;
     private final UserAccountService userAccountService;
+    private final EmailAuthService emailAuthService;
+    private final AppleAuthService appleAuthService;
+    private final JwtProperties jwtProperties;
 
-    public AuthController(UserRepository userRepository, UserAccountService userAccountService) {
+    public AuthController(
+            UserRepository userRepository,
+            UserAccountService userAccountService,
+            EmailAuthService emailAuthService,
+            AppleAuthService appleAuthService,
+            JwtProperties jwtProperties) {
         this.userRepository = userRepository;
         this.userAccountService = userAccountService;
+        this.emailAuthService = emailAuthService;
+        this.appleAuthService = appleAuthService;
+        this.jwtProperties = jwtProperties;
+    }
+
+    @Operation(summary = "이메일 회원가입", description = "이메일/비밀번호/비밀번호 확인으로 자체 계정을 생성하고 즉시 로그인 처리(JWT 발급)한다.")
+    @PostMapping("/signup")
+    public AuthResponse signup(@Valid @RequestBody SignupRequest request) {
+        String token = emailAuthService.signup(request.email(), request.password(), request.passwordConfirm());
+        return AuthResponse.of(token, jwtProperties.expirationMs());
+    }
+
+    @Operation(summary = "이메일 로그인", description = "이메일/비밀번호로 로그인한다. 구글/애플로 가입한 계정은 비밀번호가 없어 실패한다.")
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        String token = emailAuthService.login(request.email(), request.password());
+        return AuthResponse.of(token, jwtProperties.expirationMs());
+    }
+
+    @Operation(
+            summary = "애플 로그인",
+            description = "iOS 앱이 ASAuthorizationAppleIDProvider로 받은 identityToken을 검증해 로그인/가입 처리한다. "
+                    + "name은 애플이 최초 인가 시에만 내려주므로 최초 로그인 때만 채워 보내면 된다.")
+    @PostMapping("/login/apple")
+    public AuthResponse loginApple(@Valid @RequestBody AppleLoginRequest request) {
+        String token = appleAuthService.loginOrRegister(request.identityToken(), request.name());
+        return AuthResponse.of(token, jwtProperties.expirationMs());
     }
 
     @Operation(
