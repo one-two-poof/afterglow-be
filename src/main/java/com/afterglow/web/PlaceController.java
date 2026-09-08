@@ -66,7 +66,7 @@ public class PlaceController {
     @Operation(
             summary = "장소 목록 조회",
             description = "병원·숙소(hospitals_accommodations)와 관광명소(attractions) 두 테이블을 합친 목록. "
-                    + "좌표(mapX/mapY)와 카카오 place_id를 포함해 지도 표시에 바로 쓸 수 있다. "
+                    + "좌표(mapX/mapY)를 포함해 지도 표시에 바로 쓸 수 있다. "
                     + "name을 주면 장소명 부분 일치(대소문자 무시)로 검색한다. 인증 불필요.")
     @GetMapping
     public List<PlaceResponse> listPlaces(
@@ -86,7 +86,7 @@ public class PlaceController {
             description = "id와 placeType으로 장소 1건을 조회한다. id는 hospitals_accommodations/attractions 두 테이블에서 "
                     + "각자 독립적으로 채번되므로 placeType 없이는 어느 테이블 행인지 알 수 없다. "
                     + "tourism_content_id가 있는 행(TourAPI/의료관광 API로 매칭된 행)이면 overview/images/extraInfo에 "
-                    + "소개글·이미지·운영정보가 채워진다(place_details 백필 완료 전이거나 카카오 단독 소스 행이면 셋 다 null). "
+                    + "소개글·이미지·운영정보가 채워진다(place_details 백필 완료 전이면 셋 다 null). "
                     + "목록 조회(listPlaces 등)엔 이 필드들이 포함되지 않는다. 인증 불필요.")
     @GetMapping("/{id}")
     public PlaceResponse getPlace(
@@ -181,10 +181,23 @@ public class PlaceController {
     }
 
     @Operation(
+            summary = "출처별 장소 일괄 삭제 (관리자)",
+            description = "placeType과 source가 일치하는 행을 전부 삭제하고 딸린 place_translations도 같이 지운다. "
+                    + "카카오 로컬 API 응답 저장 금지 정책이 확인된 뒤 더 이상 자동 수집하지 않는 source=\"KAKAO\" "
+                    + "잔여 행 정리용. 삭제된 건수를 반환한다. JWT 필요.")
+    @DeleteMapping("/by-source/{source}")
+    public int deletePlacesBySource(
+            @PathVariable String source,
+            @Parameter(description = "이 source에 해당하는 행을 찾을 테이블 (HOSPITAL/ACCOMMODATION → hospitals_accommodations, ATTRACTION → attractions)")
+            @RequestParam PlaceType placeType) {
+        return placeService.deleteAllBySource(placeType, source);
+    }
+
+    @Operation(
             summary = "병원 동기화 수동 트리거",
-            description = "한국관광공사 의료관광 목록과 카카오 로컬 API를 조합해 hospitals_accommodations 테이블의 "
-                    + "HOSPITAL 행을 서울 전체 범위로 갱신한다. 추가로 피부시술 키워드(리프팅/보톡스 등 10개)로 서울 25개 구를 "
-                    + "훑어 skinTreatmentConfidence/skinTreatmentSignals를 채운다. 매일 새벽 4시 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
+            description = "한국관광공사 의료관광 목록으로 hospitals_accommodations 테이블의 HOSPITAL 행을 서울 전체 "
+                    + "범위로 갱신한다(관광공사 원본만 사용 — 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 확인돼 "
+                    + "카카오 매칭/스윕은 제거함). 매일 새벽 4시 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
     @PostMapping("/sync-hospitals")
     public SyncResult syncHospitals() {
         return hospitalSyncService.sync();
@@ -192,11 +205,9 @@ public class PlaceController {
 
     @Operation(
             summary = "숙소 동기화 수동 트리거",
-            description = "한국관광공사 TourAPI(KorService2, 숙박)와 카카오 로컬 API(AD5 숙박 카테고리)를 조합해 "
-                    + "서울 전체 범위로 hospitals_accommodations 테이블의 ACCOMMODATION 행을 갱신한다. "
-                    + "추가로 TourAPI 목록과 무관하게 카카오 AD5 그룹코드로 서울 25개 구를 직접 스윕해 "
-                    + "TourAPI에 없는 숙소(게스트하우스 등)도 찾아 채운다. "
-                    + "매일 새벽 4시 30분 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
+            description = "한국관광공사 TourAPI(KorService2, 숙박)로 hospitals_accommodations 테이블의 ACCOMMODATION 행을 "
+                    + "서울 전체 범위로 갱신한다(관광공사 원본만 사용 — 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 "
+                    + "확인돼 카카오 매칭/스윕은 제거함). 매일 새벽 4시 30분 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
     @PostMapping("/sync-accommodations")
     public AccommodationSyncService.SyncResult syncAccommodations() {
         return accommodationSyncService.sync();
@@ -204,11 +215,10 @@ public class PlaceController {
 
     @Operation(
             summary = "관광명소 동기화 수동 트리거",
-            description = "한국관광공사 TourAPI(KorService2, 관광지/문화시설/쇼핑)와 카카오 로컬 API를 조합해 "
-                    + "서울 전체 범위로 attractions 테이블을 갱신한다. 추가로 카카오 카테고리 그룹(CE7/CT1/AT4)·키워드로 "
-                    + "서울 25개 구를 훑어 카페/드럭스토어/백화점/쇼핑몰/미술관/공연장/찜질방/안마·스파 등을 분류해 채운다"
-                    + "(AttractionClassifier, 일부 유형은 popularity 최소 기준 미달 시 제외). "
-                    + "매일 새벽 4시 45분 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
+            description = "한국관광공사 TourAPI(KorService2, 관광지/문화시설/쇼핑)로 attractions 테이블을 서울 전체 범위로 "
+                    + "갱신한다(관광공사 원본만 사용 — 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 확인돼 카카오 "
+                    + "매칭/스윕은 제거함. 카카오로만 발견되던 카페/드럭스토어/백화점/쇼핑몰/찜질방/안마·스파 등은 더 이상 "
+                    + "새로 채워지지 않는다). 매일 새벽 4시 45분 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
     @PostMapping("/sync-attractions")
     public AttractionSyncService.SyncResult syncAttractions() {
         return attractionSyncService.sync();
@@ -216,7 +226,7 @@ public class PlaceController {
 
     @Operation(
             summary = "번역 백필 수동 트리거 (관리자)",
-            description = "TourAPI/의료관광 API 공식 번역이 없는 행(카카오 단독 소스 등)의 place_name/category_name "
+            description = "TourAPI/의료관광 API 공식 번역이 없는 행의 place_name/category_name "
                     + "빈 자리를 SeedTranslationProvider로 채운다. 매일 새벽 5시 30분 자동 실행되는 것과 같은 로직을 즉시 실행. JWT 필요.")
     @PostMapping("/backfill-translations")
     public BackfillResult backfillTranslations() {

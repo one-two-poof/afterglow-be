@@ -7,7 +7,6 @@ import com.afterglow.config.AppleProperties;
 import com.afterglow.config.AttractionSyncProperties;
 import com.afterglow.config.HospitalSyncProperties;
 import com.afterglow.config.JwtProperties;
-import com.afterglow.config.KakaoProperties;
 import com.afterglow.config.MedicalTourismProperties;
 import com.afterglow.config.NotionProperties;
 import com.afterglow.config.OAuthProperties;
@@ -29,7 +28,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         JwtProperties.class,
         MedicalTourismProperties.class,
         OAuthProperties.class,
-        KakaoProperties.class,
         HospitalSyncProperties.class,
         AdminProperties.class,
         TourApiProperties.class,

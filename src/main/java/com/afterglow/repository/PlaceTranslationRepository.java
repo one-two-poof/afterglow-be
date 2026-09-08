@@ -17,4 +17,7 @@ public interface PlaceTranslationRepository extends JpaRepository<PlaceTranslati
      */
     List<PlaceTranslation> findByPlaceTypeInAndPlaceIdInAndLocale(
             Collection<PlaceType> placeTypes, Collection<Long> placeIds, String locale);
+
+    /** 장소 행 삭제 시 그 행을 참조하던 번역(locale별 최대 2개, ja/en)을 같이 지우는 용도. */
+    void deleteByPlaceTypeAndPlaceId(PlaceType placeType, Long placeId);
 }

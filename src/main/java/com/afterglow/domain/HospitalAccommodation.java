@@ -14,7 +14,9 @@ import java.time.Instant;
 
 /**
  * 병원/숙소 전용 테이블. place 테이블을 종류별로 쪼개면서 관광명소({@link Attraction})와 분리했다.
- * 피부시술 ML 태그(skin_treatment_*)는 병원 데이터에서만 채워지고 숙소는 항상 null.
+ * 피부시술 ML 태그(skin_treatment_*)는 병원 데이터에서만 채워지고 숙소는 항상 null. 카카오 로컬 API
+ * 응답을 저장하면 안 되는 이용정책이 확인돼(devtalk.kakao.com/t/api/150597), 이 태그를 채우던 카카오
+ * 키워드 스윕은 제거했다 — 과거에 채워진 값만 읽기 전용으로 남아있고, 이제 관광공사 TourAPI만으로 채워진다.
  */
 @Entity
 @Table(name = "hospitals_accommodations",
@@ -29,7 +31,10 @@ public class HospitalAccommodation {
     @Column(name = "place_type", nullable = false, length = 16)
     private PlaceType placeType;
 
-    /** 카카오 고유 ID. 관광공사에만 있고 카카오 매칭이 안 된 행은 null일 수 있다. */
+    /**
+     * 카카오 고유 ID였던 필드. 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 확인돼 더 이상
+     * 채워지지 않는다 — 과거에 채워졌던 행도 재동기화 시 null로 비워진다({@link #updateFromSync}).
+     */
     @Column(name = "place_id", unique = true, length = 64)
     private String placeId;
 
@@ -74,10 +79,7 @@ public class HospitalAccommodation {
     @Column(name = "skin_treatment_signals", length = 512)
     private String skinTreatmentSignals;
 
-    /**
-     * TOURISM_API+KAKAO(병원, 관광공사+카카오 둘 다 매칭) / TOURISM_API(병원, 관광공사만) /
-     * KAKAO(병원, 카카오만) / MANUAL(관리 페이지 직접 입력)
-     */
+    /** TOURISM_API(관광공사) / MANUAL(관리 페이지 직접 입력) */
     @Column(nullable = false, length = 32)
     private String source;
 
@@ -118,11 +120,12 @@ public class HospitalAccommodation {
     }
 
     /**
-     * 병원 동기화 시 호출. image_url은 수동으로 override된 경우 건드리지 않고,
-     * override되지 않았더라도 이번 응답에 이미지가 없으면(관광공사 상당수가 그렇다)
-     * 기존 값을 지우지 않고 그대로 둔다 — 값이 있을 때만 교체한다.
-     * categoryName은 최초 생성 시에만 값이 들어가고, 이후 재동기화에서는
-     * 절대 덮어쓰지 않는다(수동 분류/보정이 이 필드에 쌓일 수 있어서).
+     * 병원/숙소 동기화 시 호출(카카오 응답은 저장하면 안 되는 정책이 확인돼 더 이상 매칭에 쓰지 않는다
+     * — {@code .claude/rules/kakao-place-mapping.md} 참고). image_url은 수동으로 override된 경우
+     * 건드리지 않고, override되지 않았더라도 이번 응답에 이미지가 없으면(관광공사 상당수가 그렇다)
+     * 기존 값을 지우지 않고 그대로 둔다 — 값이 있을 때만 교체한다. place_id/place_url은 카카오 전용
+     * 필드라 항상 비운다. categoryName은 최초 생성 시에만 값이 들어가고, 이후 재동기화에서는 절대
+     * 덮어쓰지 않는다(수동 분류/보정이 이 필드에 쌓일 수 있어서).
      */
     public void updateFromSync(
             String placeName,
@@ -131,9 +134,9 @@ public class HospitalAccommodation {
             BigDecimal mapY,
             String imageUrl,
             String phone,
-            String placeUrl,
             String source,
             Instant syncedAt) {
+        this.placeId = null;
         this.placeName = placeName;
         this.addressName = addressName;
         this.mapX = mapX;
@@ -142,7 +145,7 @@ public class HospitalAccommodation {
             this.imageUrl = imageUrl;
         }
         this.phone = phone;
-        this.placeUrl = placeUrl;
+        this.placeUrl = null;
         this.source = source;
         this.syncedAt = syncedAt;
     }

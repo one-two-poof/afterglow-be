@@ -13,6 +13,8 @@ import java.time.Instant;
 /**
  * 관광명소 전용 테이블. place 테이블을 종류별로 쪼개면서 병원/숙소({@link HospitalAccommodation})와 분리했다.
  * 관광공사 API로 들어온 적이 없는 카테고리라 tourism_content_id는 없다.
+ * 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 확인돼(devtalk.kakao.com/t/api/150597), 이제
+ * 관광공사 TourAPI만으로 채워진다 — place_id/place_url은 항상 비어있다.
  */
 @Entity
 @Table(name = "attractions",
@@ -23,11 +25,14 @@ public class Attraction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** 카카오 고유 ID. */
+    /**
+     * 카카오 고유 ID였던 필드. 카카오 로컬 API 응답을 저장하면 안 되는 이용정책이 확인돼 더 이상
+     * 채워지지 않는다 — 과거에 채워졌던 행도 재동기화 시 null로 비워진다({@link #updateFromSync}).
+     */
     @Column(name = "place_id", unique = true, length = 64)
     private String placeId;
 
-    /** 관광공사 contentId. 카카오 매칭이 안 됐을 때 재동기화 시 같은 행을 찾기 위한 키. */
+    /** 관광공사 contentId. 재동기화 시 같은 행을 찾기 위한 키. */
     @Column(name = "tourism_content_id", unique = true, length = 32)
     private String tourismContentId;
 
@@ -78,13 +83,14 @@ public class Attraction {
     private Integer walkHard;
 
     /**
-     * 0~5 인기도 점수 — 카카오 평점(70%)·블로그 리뷰량(30%)으로 계산 ({@code AttractionClassifier} 참고).
-     * 카카오 스윕으로 새로 발견된 행에만 최초 1회 계산해서 채운다(재동기화 시 재계산하지 않음).
+     * 0~5 인기도 점수. 예전엔 카카오 스윕으로 새로 발견된 행에 카카오 평점·블로그 리뷰량 기반으로
+     * 자동 계산했으나, 카카오 응답 저장이 이용정책 위반으로 확인돼 그 계산 경로(및 이 값을 채우던
+     * 유일한 쓰기 경로)를 제거했다 — 과거에 채워진 값만 읽기 전용으로 남아있다.
      */
     @Column(name = "popularity")
     private Integer popularity;
 
-    /** TOURISM_API+KAKAO / TOURISM_API / MANUAL(관리 페이지 직접 입력) */
+    /** TOURISM_API / MANUAL(관리 페이지 직접 입력) */
     @Column(nullable = false, length = 32)
     private String source;
 
@@ -136,7 +142,7 @@ public class Attraction {
     }
 
     /**
-     * TourAPI/카카오 동기화 시 도보 제약 태그를 자동 분류해 채운다. 이미 값이 들어간
+     * TourAPI 동기화 시 도보 제약 태그를 자동 분류해 채운다. 이미 값이 들어간
      * 행(is_indoor가 non-null)은 절대 덮어쓰지 않도록 호출하는 쪽(AttractionSyncService)에서
      * is_indoor == null일 때만 호출한다.
      */
@@ -147,18 +153,13 @@ public class Attraction {
         this.walkHard = walkHard;
     }
 
-    /** 카카오 스윕으로 새로 만들어질 때 최초 1회만 호출 — 재동기화는 재계산하지 않는다. */
-    public void applyPopularity(Integer popularity) {
-        this.popularity = popularity;
-    }
-
     /**
-     * 관광공사 TourAPI + 카카오 동기화 시 호출. image_url은 수동으로 override된 경우 건드리지 않고,
-     * override되지 않았더라도 이번 응답에 이미지가 없으면 기존 값을 지우지 않고 그대로 둔다 —
-     * 값이 있을 때만 교체한다.
-     * categoryName/primaryTypeName은 최초 생성 시에만 값이 들어가고, 이후 재동기화에서는
-     * 절대 덮어쓰지 않는다(수동 분류/보정, 또는 {@link AttractionClassifier}가 정한 더 정밀한
-     * 분류가 이 필드에 쌓일 수 있어서 — TourAPI 카테고리 라벨로 매번 되돌리면 안 됨).
+     * 관광공사 TourAPI 동기화 시 호출(카카오 응답은 저장하면 안 되는 정책이 확인돼 더 이상 매칭에
+     * 쓰지 않는다 — {@code .claude/rules/kakao-place-mapping.md} 참고). image_url은 수동으로
+     * override된 경우 건드리지 않고, override되지 않았더라도 이번 응답에 이미지가 없으면 기존 값을
+     * 지우지 않고 그대로 둔다 — 값이 있을 때만 교체한다. place_id/place_url은 카카오 전용 필드라
+     * 항상 비운다. categoryName/primaryTypeName은 최초 생성 시에만 값이 들어가고, 이후
+     * 재동기화에서는 절대 덮어쓰지 않는다(수동 분류/보정이 이 필드에 쌓일 수 있어서).
      */
     public void updateFromSync(
             String placeName,
@@ -167,10 +168,10 @@ public class Attraction {
             BigDecimal mapY,
             String imageUrl,
             String phone,
-            String placeUrl,
             String primaryTypeName,
             String source,
             Instant syncedAt) {
+        this.placeId = null;
         this.placeName = placeName;
         this.addressName = addressName;
         this.mapX = mapX;
@@ -179,7 +180,7 @@ public class Attraction {
             this.imageUrl = imageUrl;
         }
         this.phone = phone;
-        this.placeUrl = placeUrl;
+        this.placeUrl = null;
         if (this.primaryTypeName == null) {
             this.primaryTypeName = primaryTypeName;
         }

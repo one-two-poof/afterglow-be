@@ -17,6 +17,9 @@ public interface AttractionRepository extends JpaRepository<Attraction, Long> {
     /** place_details 백필 대상 후보 조회 — tourism_content_id가 있는 행만 상세 API를 부를 수 있다. */
     List<Attraction> findByTourismContentIdIsNotNull();
 
+    /** 출처별 일괄 정리(관리자)용 — 예: 더 이상 자동 수집하지 않는 source 값의 잔여 행 찾기. */
+    List<Attraction> findBySource(String source);
+
     /**
      * name/뷰포트(bbox) 필터 모두 선택적이다 — 값이 null인 필터는 조건에서 빠진다.
      * bbox는 네 값(swLat/neLat/swLng/neLng)이 항상 같이 오거나 같이 null이어야 한다(호출부에서 보장).

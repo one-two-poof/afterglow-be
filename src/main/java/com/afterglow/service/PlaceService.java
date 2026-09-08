@@ -97,8 +97,8 @@ public class PlaceService {
     }
 
     /**
-     * tourism_content_id가 있는 행만 place_details에 값이 있을 수 있다 — 카카오 단독 소스 행은
-     * 항상 빈 Optional이라 base 그대로 반환된다(오류가 아니라 정상적인 "상세정보 없음" 케이스).
+     * tourism_content_id가 있는 행만 place_details에 값이 있을 수 있다 — 없는 행은 항상 빈
+     * Optional이라 base 그대로 반환된다(오류가 아니라 정상적인 "상세정보 없음" 케이스).
      * 목록 API(listAll/listByType)는 이 조회를 하지 않는다 — 단건 조회에서만 얹는다.
      */
     private PlaceResponse applyDetail(PlaceResponse base, PlaceType placeType, Long id) {
@@ -223,6 +223,10 @@ public class PlaceService {
         return PlaceResponse.from(place);
     }
 
+    /**
+     * 장소 행을 지우고, 같은 (placeType, id)를 참조하던 {@link PlaceTranslation} 행(locale별 최대 2개)도
+     * 같이 지운다 — place_translations는 FK 없는 논리 참조라 여기서 안 지우면 고아 레코드로 남는다.
+     */
     @Transactional
     public void delete(Long id, PlaceType placeType) {
         if (placeType == PlaceType.ATTRACTION) {
@@ -230,12 +234,34 @@ public class PlaceService {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Place not found: " + id);
             }
             attractionRepository.deleteById(id);
-            return;
+        } else {
+            if (!hospitalAccommodationRepository.existsById(id)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Place not found: " + id);
+            }
+            hospitalAccommodationRepository.deleteById(id);
         }
-        if (!hospitalAccommodationRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Place not found: " + id);
+        placeTranslationService.deleteByPlace(placeType, id);
+    }
+
+    /**
+     * source 값으로 행을 찾아 일괄 삭제한다(관리자 전용). 예: 카카오 로컬 API 응답 저장 금지 정책이
+     * 확인된 뒤 더 이상 수집하지 않는 source="KAKAO" 잔여 행 정리.
+     */
+    @Transactional
+    public int deleteAllBySource(PlaceType placeType, String source) {
+        List<Long> ids;
+        if (placeType == PlaceType.ATTRACTION) {
+            ids = attractionRepository.findBySource(source).stream().map(Attraction::getId).toList();
+        } else {
+            ids = hospitalAccommodationRepository.findBySource(source).stream()
+                    .filter(place -> place.getPlaceType() == placeType)
+                    .map(HospitalAccommodation::getId)
+                    .toList();
         }
-        hospitalAccommodationRepository.deleteById(id);
+        for (Long id : ids) {
+            delete(id, placeType);
+        }
+        return ids.size();
     }
 
     private Attraction findAttractionOrThrow(Long id) {

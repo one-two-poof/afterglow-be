@@ -64,6 +64,12 @@ public class PlaceTranslationService {
                 .collect(Collectors.toMap(t -> key(t.getPlaceType(), t.getPlaceId()), t -> t, (a, b) -> a));
     }
 
+    /** 장소 행 삭제 시 같이 호출 — 그 행을 참조하던 번역(locale별 최대 2개)을 지운다. */
+    @Transactional
+    public void deleteByPlace(PlaceType placeType, Long placeId) {
+        repository.deleteByPlaceTypeAndPlaceId(placeType, placeId);
+    }
+
     public static String key(PlaceType placeType, Long placeId) {
         return placeType + ":" + placeId;
     }
