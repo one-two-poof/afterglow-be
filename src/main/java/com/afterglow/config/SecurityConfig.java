@@ -50,7 +50,6 @@ public class SecurityConfig {
                 // 공개 API
                 .requestMatchers(
                     "/api/health",
-                    "/api/items/**",
                     "/api/medical-tourism/**",
                     "/api/auth/login/google",
                     "/api/auth/signup/mail",

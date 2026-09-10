@@ -1,7 +1,6 @@
 package com.afterglow.web;
 
 import com.afterglow.medicaltourism.MedicalTourismClient;
-import com.afterglow.notion.NotionClient;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,12 +10,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-    @ExceptionHandler(NotionClient.NotionApiException.class)
-    public ResponseEntity<Map<String, String>> handleNotion(NotionClient.NotionApiException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(Map.of("error", ex.getMessage()));
-    }
 
     @ExceptionHandler(MedicalTourismClient.MedicalTourismApiException.class)
     public ResponseEntity<Map<String, String>> handleMedicalTourism(

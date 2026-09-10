@@ -19,7 +19,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Afterglow API")
                         .description("Google 로그인 · 장소(병원/숙소/관광명소) · 추천 코스 · 그늘길 라우팅 · "
-                                + "Notion 동기화 · 의료관광 API")
+                                + "의료관광 API")
                         .version("v1"))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
                 .components(new Components()
