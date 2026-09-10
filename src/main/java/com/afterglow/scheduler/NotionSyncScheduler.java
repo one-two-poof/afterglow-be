@@ -2,6 +2,7 @@ package com.afterglow.scheduler;
 
 import com.afterglow.config.SyncProperties;
 import com.afterglow.service.NotionSyncService;
+import io.sentry.Sentry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,6 +30,7 @@ public class NotionSyncScheduler {
             notionSyncService.syncFromNotion();
         } catch (Exception ex) {
             log.error("Scheduled Notion sync failed", ex);
+            Sentry.captureException(ex);
         }
     }
 }

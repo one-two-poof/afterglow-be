@@ -3,6 +3,7 @@ package com.afterglow.scheduler;
 import com.afterglow.config.AttractionSyncProperties;
 import com.afterglow.config.TourApiProperties;
 import com.afterglow.service.AttractionSyncService;
+import io.sentry.Sentry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -39,6 +40,7 @@ public class AttractionSyncScheduler {
             attractionSyncService.sync();
         } catch (Exception ex) {
             log.error("Scheduled attraction sync failed", ex);
+            Sentry.captureException(ex);
         }
     }
 }

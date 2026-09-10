@@ -3,6 +3,7 @@ package com.afterglow.scheduler;
 import com.afterglow.config.AccommodationSyncProperties;
 import com.afterglow.config.TourApiProperties;
 import com.afterglow.service.AccommodationSyncService;
+import io.sentry.Sentry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -39,6 +40,7 @@ public class AccommodationSyncScheduler {
             accommodationSyncService.sync();
         } catch (Exception ex) {
             log.error("Scheduled accommodation sync failed", ex);
+            Sentry.captureException(ex);
         }
     }
 }
