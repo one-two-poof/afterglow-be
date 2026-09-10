@@ -2,9 +2,6 @@ package com.afterglow.scheduler;
 
 import com.afterglow.config.PlaceDetailBackfillProperties;
 import com.afterglow.service.PlaceDetailBackfillService;
-import io.sentry.Sentry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,15 +14,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class PlaceDetailBackfillScheduler {
 
-    private static final Logger log = LoggerFactory.getLogger(PlaceDetailBackfillScheduler.class);
-
     private final PlaceDetailBackfillProperties properties;
     private final PlaceDetailBackfillService backfillService;
+    private final ScheduledJobRunner jobRunner;
 
     public PlaceDetailBackfillScheduler(
-            PlaceDetailBackfillProperties properties, PlaceDetailBackfillService backfillService) {
+            PlaceDetailBackfillProperties properties,
+            PlaceDetailBackfillService backfillService,
+            ScheduledJobRunner jobRunner) {
         this.properties = properties;
         this.backfillService = backfillService;
+        this.jobRunner = jobRunner;
     }
 
     @Scheduled(cron = "${place-detail.backfill.cron}")
@@ -33,11 +32,6 @@ public class PlaceDetailBackfillScheduler {
         if (!properties.enabled()) {
             return;
         }
-        try {
-            backfillService.backfill();
-        } catch (Exception ex) {
-            log.error("Scheduled place detail backfill failed", ex);
-            Sentry.captureException(ex);
-        }
+        jobRunner.run("place-detail-backfill", backfillService::backfill);
     }
 }

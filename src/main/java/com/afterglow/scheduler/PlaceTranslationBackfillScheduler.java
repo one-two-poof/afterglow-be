@@ -2,9 +2,6 @@ package com.afterglow.scheduler;
 
 import com.afterglow.config.PlaceTranslationBackfillProperties;
 import com.afterglow.service.PlaceTranslationBackfillService;
-import io.sentry.Sentry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,15 +12,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class PlaceTranslationBackfillScheduler {
 
-    private static final Logger log = LoggerFactory.getLogger(PlaceTranslationBackfillScheduler.class);
-
     private final PlaceTranslationBackfillProperties properties;
     private final PlaceTranslationBackfillService backfillService;
+    private final ScheduledJobRunner jobRunner;
 
     public PlaceTranslationBackfillScheduler(
-            PlaceTranslationBackfillProperties properties, PlaceTranslationBackfillService backfillService) {
+            PlaceTranslationBackfillProperties properties,
+            PlaceTranslationBackfillService backfillService,
+            ScheduledJobRunner jobRunner) {
         this.properties = properties;
         this.backfillService = backfillService;
+        this.jobRunner = jobRunner;
     }
 
     @Scheduled(cron = "${place-translation.backfill.cron}")
@@ -31,11 +30,6 @@ public class PlaceTranslationBackfillScheduler {
         if (!properties.enabled()) {
             return;
         }
-        try {
-            backfillService.backfill();
-        } catch (Exception ex) {
-            log.error("Scheduled place translation backfill failed", ex);
-            Sentry.captureException(ex);
-        }
+        jobRunner.run("place-translation-backfill", backfillService::backfill);
     }
 }

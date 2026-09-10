@@ -3,7 +3,6 @@ package com.afterglow.scheduler;
 import com.afterglow.config.AttractionSyncProperties;
 import com.afterglow.config.TourApiProperties;
 import com.afterglow.service.AttractionSyncService;
-import io.sentry.Sentry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,14 +16,17 @@ public class AttractionSyncScheduler {
     private final AttractionSyncProperties syncProperties;
     private final TourApiProperties tourApiProperties;
     private final AttractionSyncService attractionSyncService;
+    private final ScheduledJobRunner jobRunner;
 
     public AttractionSyncScheduler(
             AttractionSyncProperties syncProperties,
             TourApiProperties tourApiProperties,
-            AttractionSyncService attractionSyncService) {
+            AttractionSyncService attractionSyncService,
+            ScheduledJobRunner jobRunner) {
         this.syncProperties = syncProperties;
         this.tourApiProperties = tourApiProperties;
         this.attractionSyncService = attractionSyncService;
+        this.jobRunner = jobRunner;
     }
 
     @Scheduled(cron = "${attraction.sync.cron}")
@@ -36,11 +38,6 @@ public class AttractionSyncScheduler {
             log.warn("Skipping attraction sync: tourapi.service-key(DATA_GO_KR_SERVICE_KEY)가 설정되지 않았습니다.");
             return;
         }
-        try {
-            attractionSyncService.sync();
-        } catch (Exception ex) {
-            log.error("Scheduled attraction sync failed", ex);
-            Sentry.captureException(ex);
-        }
+        jobRunner.run("attraction-sync", attractionSyncService::sync);
     }
 }
