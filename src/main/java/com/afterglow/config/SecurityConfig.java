@@ -81,6 +81,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/places/**").hasRole("ADMIN")
                 // DB 대량 반영용 1회성 import 트리거도 관리자 전용
                 .requestMatchers(HttpMethod.POST, "/api/admin/import/**").hasRole("ADMIN")
+                // 배치 스케줄러 실행 이력 조회도 관리자 전용
+                .requestMatchers(HttpMethod.GET, "/api/admin/sync-runs").hasRole("ADMIN")
                 // 나머지는 인증 필요
                 .anyRequest().authenticated()
             )
