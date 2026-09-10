@@ -37,6 +37,9 @@ dependencies {
     // 그늘길 라우팅용 노드 최근접 탐색 (KdTree) -- ShadeGraph.nearestNode()
     implementation 'org.locationtech.jts:jts-core:1.20.0'
 
+    // 소상공인 병원/숙소 CSV import (SmallBusinessPlaceImportService) 파싱용
+    implementation 'org.apache.commons:commons-csv:1.10.0'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
 }

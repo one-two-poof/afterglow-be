@@ -22,6 +22,12 @@ public interface HospitalAccommodationRepository extends JpaRepository<HospitalA
     List<HospitalAccommodation> findBySource(String source);
 
     /**
+     * CSV import 등 place_id/tourism_content_id가 없는 소스의 중복 체크용. 이름+주소 완전일치로만
+     * 판단한다 — 근접 매칭(좌표 반경 등)은 오탐 위험이 더 크다고 판단해 하지 않는다.
+     */
+    boolean existsByPlaceTypeAndPlaceNameAndAddressName(PlaceType placeType, String placeName, String addressName);
+
+    /**
      * placeType/name/뷰포트(bbox) 세 필터 모두 선택적이다 — 값이 null인 필터는 조건에서 빠진다.
      * bbox는 네 값(swLat/neLat/swLng/neLng)이 항상 같이 오거나 같이 null이어야 한다(호출부에서 보장).
      * 지도 마커 조회용이라 정렬은 하지 않는다 — 이름순 정렬은 마커 표시에 의미가 없고 정렬 비용만 붙는다.

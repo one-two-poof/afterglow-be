@@ -79,6 +79,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/places", "/api/places/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/places/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/places/**").hasRole("ADMIN")
+                // DB 대량 반영용 1회성 import 트리거도 관리자 전용
+                .requestMatchers(HttpMethod.POST, "/api/admin/import/**").hasRole("ADMIN")
                 // 나머지는 인증 필요
                 .anyRequest().authenticated()
             )
