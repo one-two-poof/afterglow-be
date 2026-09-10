@@ -20,9 +20,11 @@ public class ScheduledJobRunner {
     private static final int ERROR_MESSAGE_MAX_LENGTH = 2000;
 
     private final SyncRunLogRepository syncRunLogRepository;
+    private final DiscordNotifier discordNotifier;
 
-    public ScheduledJobRunner(SyncRunLogRepository syncRunLogRepository) {
+    public ScheduledJobRunner(SyncRunLogRepository syncRunLogRepository, DiscordNotifier discordNotifier) {
         this.syncRunLogRepository = syncRunLogRepository;
+        this.discordNotifier = discordNotifier;
     }
 
     public void run(String jobName, Runnable task) {
@@ -33,6 +35,7 @@ public class ScheduledJobRunner {
         } catch (Exception ex) {
             log.error("Scheduled job '{}' failed", jobName, ex);
             Sentry.captureException(ex);
+            discordNotifier.notifyFailure(jobName, ex.getMessage());
             syncRunLogRepository.save(
                     SyncRunLog.failure(jobName, startedAt, Instant.now(), truncate(ex.getMessage())));
         }
