@@ -1,7 +1,10 @@
 package com.afterglow.web;
 
+import com.afterglow.service.AttractionCsvImportService;
+import com.afterglow.service.CulturalSpaceDetailImportService;
 import com.afterglow.service.SmallBusinessPlaceImportService;
 import com.afterglow.web.dto.ImportResultResponse;
+import com.afterglow.web.dto.PlaceDetailImportResultResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
@@ -23,9 +26,16 @@ import org.springframework.web.server.ResponseStatusException;
 public class ImportController {
 
     private final SmallBusinessPlaceImportService smallBusinessPlaceImportService;
+    private final AttractionCsvImportService attractionCsvImportService;
+    private final CulturalSpaceDetailImportService culturalSpaceDetailImportService;
 
-    public ImportController(SmallBusinessPlaceImportService smallBusinessPlaceImportService) {
+    public ImportController(
+            SmallBusinessPlaceImportService smallBusinessPlaceImportService,
+            AttractionCsvImportService attractionCsvImportService,
+            CulturalSpaceDetailImportService culturalSpaceDetailImportService) {
         this.smallBusinessPlaceImportService = smallBusinessPlaceImportService;
+        this.attractionCsvImportService = attractionCsvImportService;
+        this.culturalSpaceDetailImportService = culturalSpaceDetailImportService;
     }
 
     @Operation(
@@ -40,6 +50,38 @@ public class ImportController {
         } catch (IOException e) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR, "CSV 파일을 읽을 수 없습니다: " + csvPath + " (" + e.getMessage() + ")");
+        }
+    }
+
+    @Operation(
+            summary = "관광명소 CSV import 수동 트리거",
+            description = "소상공인(small_business_attractions.csv)/서울시 문화시설(cultural_space_attractions.csv) "
+                    + "등 헤더가 같은 attractions CSV(csvPath)를 읽어 attractions에 반영한다. "
+                    + "place_name+address_name 완전일치 행은 건너뛴다.")
+    @PostMapping("/attractions")
+    public ImportResultResponse importAttractions(@RequestParam String csvPath) {
+        try {
+            return ImportResultResponse.from(attractionCsvImportService.importFrom(Path.of(csvPath)));
+        } catch (IOException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "CSV 파일을 읽을 수 없습니다: " + csvPath + " (" + e.getMessage() + ")");
+        }
+    }
+
+    @Operation(
+            summary = "서울시 문화시설 상세정보 CSV import 수동 트리거",
+            description = "cultural_space_details.csv(detailsCsvPath)를 cultural_space_attractions.csv"
+                    + "(attractionsCsvPath, place_id 조인키 해석용)와 함께 읽어 place_details에 반영한다. "
+                    + "attractions CSV가 먼저(또는 이미) import돼 있어야 한다.")
+    @PostMapping("/cultural-space-details")
+    public PlaceDetailImportResultResponse importCulturalSpaceDetails(
+            @RequestParam String attractionsCsvPath, @RequestParam String detailsCsvPath) {
+        try {
+            return PlaceDetailImportResultResponse.from(culturalSpaceDetailImportService.importFrom(
+                    Path.of(attractionsCsvPath), Path.of(detailsCsvPath)));
+        } catch (IOException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "CSV 파일을 읽을 수 없습니다: " + e.getMessage());
         }
     }
 }

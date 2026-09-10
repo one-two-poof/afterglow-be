@@ -5,9 +5,8 @@ import com.afterglow.domain.PlaceType;
 import com.afterglow.repository.HospitalAccommodationRepository;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.Reader;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -54,7 +53,7 @@ public class SmallBusinessPlaceImportService {
                 .setHeader()
                 .setSkipHeaderRecord(true)
                 .build();
-        try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
+        try (Reader reader = CsvImportSupport.bomAwareUtf8Reader(in);
                 CSVParser parser = format.parse(reader)) {
             for (CSVRecord record : parser) {
                 HospitalAccommodation place = toEntity(record, syncedAt);
