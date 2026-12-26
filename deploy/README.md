@@ -19,7 +19,7 @@ Repository → Settings → Secrets and variables → Actions 에 등록:
 | `EC2_USER` | 보통 `ec2-user` |
 | `EC2_SSH_KEY` | `afterglow-be-key.pem` **전체 내용** |
 
-`main` 브랜치에 push 하면 JAR 빌드 → EC2 업로드 → `systemctl restart afterglow` 가 실행됩니다.
+자동 배포는 꺼져 있습니다(온프레미스 이전, `docker/README.md` 참고). Actions에서 수동 실행하면 JAR 빌드 → EC2 업로드 → `systemctl restart afterglow` 가 실행됩니다.
 
 ## 로컬에서 수동 배포
 

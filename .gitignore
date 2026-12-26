@@ -25,3 +25,6 @@ batch/debug/
 batch/src/__pycache__/
 
 .claude
+
+# docker compose 시크릿
+/.env
