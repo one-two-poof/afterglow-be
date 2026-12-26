@@ -1,0 +1,19 @@
+# HTTPS 인증서는 Caddy가 Let's Encrypt에서 자동 발급/갱신한다(80, 443 포트 개방 필요).
+
+{$API_DOMAIN} {
+	# 관리자/문서는 외부에 공개하지 않는다. 서버 PC에서 http://localhost:8080 으로 접속.
+	# (Docker Desktop에서는 외부 요청도 사설 IP로 보여 IP 기준 허용은 안전하지 않다.)
+	@private path /admin /admin/* /api/admin /api/admin/* /swagger-ui* /v3/api-docs* /h2-console*
+	respond @private 404
+
+	reverse_proxy backend:8080
+}
+
+{$ML_DOMAIN} {
+	# 앱이 쓰는 API만 공개(/docs, /openapi.json 제외).
+	@api path /api/*
+	handle @api {
+		reverse_proxy ml:8000
+	}
+	respond 404
+}

@@ -1,0 +1,2 @@
+# Windows에서 clone해도 컨테이너용 파일은 LF 유지
+docker/** text eol=lf

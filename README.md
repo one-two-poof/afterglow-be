@@ -85,8 +85,9 @@ Cursor/VS Code: **Ctrl+Shift+B** (기본 빌드 태스크 = 서버 실행)
 
 프로필: `local`(시크릿) + `dev`(H2 DB) 자동 적용
 
-프로덕션: `--spring.profiles.active=prod`와 PostgreSQL 환경 변수를 설정하세요. 배포는
-`.github/workflows/deploy.yml`이 `main` push마다 EC2로 자동 수행합니다.
+프로덕션: Docker Compose로 백엔드·ML 서버·PostgreSQL·Caddy를 함께 실행합니다.
+[docker/README.md](docker/README.md)를 참고하세요. EC2 배포(`.github/workflows/deploy.yml`)는 수동 실행만
+남아 있습니다.
 
 ## 프론트 연동
 

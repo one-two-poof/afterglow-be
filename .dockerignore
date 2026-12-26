@@ -1,0 +1,7 @@
+# 필요한 것만 허용 — 시크릿과 대용량 data/ 가 이미지에 들어가지 않게 한다.
+*
+!build.gradle
+!settings.gradle
+!src
+src/main/resources/application-local.properties
+src/test
